@@ -1,0 +1,9 @@
+<resources>
+    <color name="bg">#F6F8FD</color>
+    <color name="icon_bg">#286FE1</color>
+    <color name="accent">#2356AD</color>
+    <style name="Theme.NanoChat" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

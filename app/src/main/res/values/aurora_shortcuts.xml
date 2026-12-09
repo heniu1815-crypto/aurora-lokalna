@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_voice">Dyktuj</string>
+    <string name="shortcut_docs">Skanuj dokument</string>
+    <string name="shortcut_project">Ostatni projekt</string>
+</resources>

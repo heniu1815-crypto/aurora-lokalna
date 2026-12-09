@@ -1,0 +1,28 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+captures/
+
+# Local machine config
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing material never goes in the repo (CI gets it from secrets)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+# Local credentials and unpublished binary artifacts
+.env
+.env.*
+!.env.example
+*.apk
+*.aab
+*.gguf
+*.litertlm
+*.safetensors
+*.log

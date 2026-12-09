@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="voice" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_voice">
+        <intent android:action="dev.aurora.local.VOICE" android:targetPackage="dev.aurora.local" android:targetClass="dev.nanochat.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="documents" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_docs">
+        <intent android:action="dev.aurora.local.SCAN" android:targetPackage="dev.aurora.local" android:targetClass="dev.nanochat.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="project" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_project">
+        <intent android:action="dev.aurora.local.PROJECT" android:targetPackage="dev.aurora.local" android:targetClass="dev.nanochat.MainActivity" />
+    </shortcut>
+</shortcuts>

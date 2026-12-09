@@ -1,0 +1,44 @@
+{
+  "format": "qdream-mnn/1",
+  "recipe": "int8",
+  "engine_min": "qdream 0.1",
+  "model": {
+    "name": "DreamShaper 8 LCM",
+    "author": "Lykon",
+    "source": "https://huggingface.co/Lykon/dreamshaper-8-lcm/resolve/4645d8bc6a8e6b106d21606d63e8460cdad4f1a6/DreamShaper8_LCM.safetensors",
+    "source_sha256": "a4f3e1526c5dc4fcbe342f5c410d83ae202c7a415fcefcbb92e0f93fcd0a87c3",
+    "license": "CreativeML OpenRAIL-M"
+  },
+  "decoder_preview": {
+    "name": "TAESD",
+    "author": "madebyollin",
+    "license": "MIT"
+  },
+  "defaults": {
+    "width": 384,
+    "height": 384,
+    "steps": 6,
+    "cfg": 1.0,
+    "sampler": "lcm",
+    "decoder": "taesd"
+  },
+  "files": {
+    "unet.mnn": {
+      "bytes": 873825976,
+      "sha256": "9c60a674d7d561497d1b05a4230286cd90a76a3e318c33c5dc361ff07f9c3038"
+    },
+    "text_encoder.mnn": {
+      "bytes": 124670588,
+      "sha256": "a6c9a9636c73ff7df5234c384480ee14039566f8c4a24e81fecd61b8d04b88ec"
+    },
+    "taesd_decoder.mnn": {
+      "bytes": 2465304,
+      "sha256": "9b230839bf9ca79b9ac20bd0b4837a3c589d9bf9f18df288731e94a0eb514d05"
+    },
+    "tokenizer/tokenizer.json": {
+      "bytes": 3642073,
+      "sha256": "6d9109cc838977f3ca94a379eec36aecc7c807e1785cd729660ca2fc0171fb35"
+    }
+  },
+  "license": "Q-P1NG Q-Dream Model License (https://huggingface.co/Q-P1NG/qdream-models/blob/main/LICENSE.md)"
+}

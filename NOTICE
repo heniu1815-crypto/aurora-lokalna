@@ -1,0 +1,12 @@
+Aurora Lokalna
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+This project contains modified code from NanoChat by Cesar Petrescu,
+available at https://github.com/CesarPetrescu/NanoChat under Apache-2.0.
+The technical upstream documentation is preserved in docs/NANOCHAT-UPSTREAM.md.
+
+IBM Plex Sans: SIL Open Font License 1.1; see licenses/.
+Polish fastText-derived word vectors: CC BY-SA 3.0; attribution, changes and
+license are in app/src/main/assets/embedding/.
+Native libraries and model-related documentation retain separate notices in
+app/src/main/assets/gguf-native-notices.txt and app/src/main/assets/fast-images/.
