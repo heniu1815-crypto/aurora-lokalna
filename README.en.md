@@ -2,7 +2,7 @@
   <img src="docs/media/aurora-banner.pl-en.webp" width="100%" alt="Aurora Lokalna — local-first AI assistant for Android">
 </p>
 
-[Polski](README.md) · **English**
+[Polski](README.md#polski) · **English**
 
 # Aurora Lokalna: Local AI Assistant for Android [PL/EN]
 
