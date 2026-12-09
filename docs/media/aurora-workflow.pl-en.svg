@@ -5,26 +5,26 @@
  </defs>
  <rect width="1280" height="510" rx="26" fill="url(#background)"/>
  <g font-family="DejaVu Sans, sans-serif">
-  <text x="66" y="70" font-size="17" font-weight="700" letter-spacing="3.5" fill="#82b4ff">AURORA LOKALNA  /  PRZEPŁYW ZADANIA</text>
-  <text x="64" y="137" font-size="43" font-weight="700" fill="#edf3ff">Polecenie w czacie. Wynik w pliku.</text>
+  <text x="66" y="70" font-size="17" font-weight="700" letter-spacing="3.5" fill="#82b4ff">AURORA LOKALNA  /  WORKFLOW  [PL/EN]</text>
+  <text x="64" y="137" font-size="43" font-weight="700" fill="#edf3ff">From a chat request to a file.</text>
   <g fill="#111c2c" stroke="#293d59">
    <rect x="64" y="185" width="350" height="218" rx="15"/>
    <rect x="465" y="185" width="350" height="218" rx="15"/>
    <rect x="866" y="185" width="350" height="218" rx="15"/>
   </g>
   <g fill="#82b4ff" font-size="18" font-weight="700" letter-spacing="2">
-   <text x="90" y="228">01  /  POLECENIE</text><text x="491" y="228">02  /  NARZĘDZIA</text><text x="892" y="228">03  /  WYNIK</text>
+   <text x="90" y="228">01  /  REQUEST</text><text x="491" y="228">02  /  TOOLS</text><text x="892" y="228">03  /  RESULT</text>
   </g>
   <g fill="#edf3ff" font-size="27" font-weight="700">
-   <text x="89" y="278">Napisz po polsku</text><text x="490" y="278">Rozpisz i sprawdź</text><text x="891" y="278" font-size="24">Otwórz lub eksportuj</text>
+   <text x="89" y="278" font-size="24">Ask in plain language</text><text x="490" y="278">Plan and check</text><text x="891" y="278" font-size="24">Open or export</text>
   </g>
   <g fill="#b9c9e0" font-size="20">
-   <text x="90" y="329">„Porównaj oferty</text><text x="90" y="362">i zapisz wynik w PDF”.</text>
-   <text x="491" y="329">Aurora dobiera narzędzia</text><text x="491" y="362">i weryfikuje to, co może.</text>
-   <text x="892" y="329">PDF, CSV lub podgląd</text><text x="892" y="362">artefaktu w aplikacji.</text>
+   <text x="90" y="329">“Compare these offers</text><text x="90" y="362">and save the result as PDF.”</text>
+   <text x="491" y="329">Aurora picks tools</text><text x="491" y="362">and checks what it can.</text>
+   <text x="892" y="329">PDF, CSV or in-app</text><text x="892" y="362">artifact preview.</text>
   </g>
   <g fill="none" stroke="#82b4ff" stroke-width="2.5" marker-end="url(#arrow)"><path d="M426 294h24"/><path d="M827 294h24"/></g>
   <path d="M65 440h1150" stroke="#31415b"/>
-  <text x="66" y="472" font-size="17" fill="#aebed6">Model lokalny bez sieci po pobraniu  ·  Wyszukiwanie i modele API na żądanie</text>
+  <text x="66" y="472" font-size="17" fill="#aebed6">Offline with a local model  ·  Web search and model APIs on demand</text>
  </g>
 </svg>

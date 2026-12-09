@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="docs/media/aurora-github-banner.en.webp" width="100%" alt="Aurora Lokalna — local-first AI assistant for Android">
+  <img src="docs/media/aurora-banner.pl-en.webp" width="100%" alt="Aurora Lokalna — local-first AI assistant for Android">
 </p>
 
 [Polski](README.md) · **English**
 
-# Aurora Lokalna: Local AI Assistant for Android [EN/PL]
+# Aurora Lokalna: Local AI Assistant for Android [PL/EN]
+
+**[Current APK: Aurora Lokalna 0.20.5 beta](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
 
 **From a chat request to a file you can open.** Aurora runs compatible AI models on your Android phone and gives them tools for documents, project files and multi-step tasks. Try a plain-language request instead of a slash command. Aurora can select available tools, show task progress and save an artifact you can inspect or export.
 
@@ -18,6 +20,10 @@
 | A multi-step task with progress updates | A plan with its progress visible in chat. |
 | An offer comparison that adds shipping once per shop | A reusable rule in Tool Factory that you can test with your own input. |
 | A structured comparison you can revisit | A table, CSV export or a supported HTML artifact preview. |
+
+<p align="center">
+  <img src="docs/media/aurora-workflow.pl-en.png" width="100%" alt="Aurora workflow: request, tools and result">
+</p>
 
 - **Tool Factory and Artifact Studio:** create a rule from a description, test it on sample data, change the input and export another result.
 - **Project files and memory:** keep relevant files and memory together within a project. You can turn memory off when you do not want saved information used.
@@ -37,7 +43,7 @@ Some local workflows were tested on a Pixel 11. **Pixel 11 is not a requirement 
 
 ## Install
 
-1. Open **Releases** and download the signed APK when a beta asset is available.
+1. Open the [APK in the repository](downloads/Aurora-Lokalna.apk) and choose **Download raw file**.
 2. Choose a supported local model or configure an API provider. Chat model weights are not bundled.
 3. Try a document or chat request. To check offline operation, download the model first and then repeat your test without a network connection.
 

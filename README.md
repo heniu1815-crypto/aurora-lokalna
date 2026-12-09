@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="docs/media/aurora-github-banner.webp" width="100%" alt="Aurora Lokalna — polski asystent AI na Androida">
+  <img src="docs/media/aurora-banner.pl-en.webp" width="100%" alt="Aurora Lokalna — polski asystent AI na Androida">
 </p>
 
 **Polski** · [English](README.en.md)
 
-# Aurora Lokalna: Local AI Assistant for Android [EN/PL]
+# Aurora Lokalna: Local AI Assistant for Android [PL/EN]
+
+**[Aktualny APK: Aurora Lokalna 0.20.5 beta](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
 
 **Od polecenia po polsku do gotowego pliku.** Aurora to asystent AI na Androida z lokalnymi modelami GGUF, pamięcią projektów oraz narzędziami do pracy z plikami. Pisz naturalnie: „Porównaj te oferty i zapisz wynik w PDF” zamiast uczyć się komend. Asystent dobiera dostępne narzędzia do zadania, a wynik możesz otworzyć albo wyeksportować z aplikacji.
 
@@ -20,7 +22,7 @@
 | „Zapisz to porównanie jako tabelę i pokaż mi podgląd.” | Tabelę do ponownego użycia, eksport CSV lub podgląd obsługiwanego artefaktu HTML. |
 
 <p align="center">
-  <img src="docs/media/aurora-jak-dziala.png" width="100%" alt="Aurora realizuje zadanie w trzech krokach: polecenie w czacie, narzędzia i kontrola, wynik w pliku">
+  <img src="docs/media/aurora-workflow.pl-en.png" width="100%" alt="Aurora realizuje zadanie w trzech krokach: polecenie w czacie, narzędzia i kontrola, wynik w pliku">
 </p>
 
 - **Fabryka Narzędzi i Studio Artefaktów:** twórz reguły na podstawie opisu, testuj je na przykładach, aktualizuj dane i eksportuj wynik. Nie trzeba pisać od nowa prośby przy każdej zmianie.
@@ -41,7 +43,7 @@ Pixel 11 był urządzeniem testowym dla funkcji lokalnych. **Nie jest wymagany d
 
 ## Instalacja
 
-1. Otwórz zakładkę **Releases** i pobierz podpisany APK, jeśli plik jest już dostępny w wydaniu beta.
+1. Otwórz [plik APK w repozytorium](downloads/Aurora-Lokalna.apk) i wybierz **Download raw file**.
 2. Uruchom Aurorę. Wybierz obsługiwany silnik lokalny albo skonfiguruj opcjonalnego dostawcę API. Wagi modeli czatu nie są dołączone do APK.
 3. Zacznij od „Utwórz PDF z trzydniowym planem nauki”. Aby sprawdzić tryb lokalny, odłącz sieć po pobraniu modelu i powtórz zadanie.
 

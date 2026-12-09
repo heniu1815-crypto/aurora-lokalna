@@ -26,3 +26,6 @@ keystore.properties
 *.litertlm
 *.safetensors
 *.log
+
+# Only the current public, signed installer is intentionally versioned.
+!/downloads/Aurora-Lokalna.apk
