@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +38,8 @@ internal fun FactoryOverlay(ui: ChatUi) {
     key(panel) {
         var loading by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
-        var closeQuestion by remember { mutableStateOf(false) }
-        var dirty by remember { mutableStateOf(false) }
+        var closeQuestion by rememberSaveable { mutableStateOf(false) }
+        var dirty by rememberSaveable { mutableStateOf(false) }
         val coroutine = rememberCoroutineScope()
         val doWork: (suspend () -> Unit) -> Unit = { block ->
             if (!loading) coroutine.launch {
@@ -143,9 +144,9 @@ private fun FactoryCandidateAcceptance(
     operation: (suspend () -> Unit) -> Unit,
     approve: suspend () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var sample by remember { mutableStateOf("") }
-    var expected by remember { mutableStateOf("") }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var sample by rememberSaveable { mutableStateOf("") }
+    var expected by rememberSaveable { mutableStateOf("") }
     var verified by remember { mutableStateOf<Pair<String, String>?>(null) }
     val wantsTest = sample.isNotBlank() || expected.isNotBlank()
     val passed = verified == (sample to expected)
@@ -180,14 +181,14 @@ private fun FactoryCandidateAcceptance(
 private fun FactoryEditor(ui: ChatUi, panel: FactoryPanel.Studio, locked: Boolean,
     onDirty: (Boolean) -> Unit, operation: (suspend () -> Unit) -> Unit) {
     val doc = panel.doc
-    var input by remember { mutableStateOf(doc.input) }
-    var budget by remember { mutableStateOf(doc.budget) }
-    var title by remember { mutableStateOf(doc.layout.title) }
-    var chart by remember { mutableStateOf(doc.layout.chart) }
-    var metric by remember { mutableStateOf(doc.layout.numberColumn) }
-    var tab by remember { mutableStateOf("Wynik") }
+    var input by rememberSaveable { mutableStateOf(doc.input) }
+    var budget by rememberSaveable { mutableStateOf(doc.budget) }
+    var title by rememberSaveable { mutableStateOf(doc.layout.title) }
+    var chart by rememberSaveable { mutableStateOf(doc.layout.chart) }
+    var metric by rememberSaveable { mutableStateOf(doc.layout.numberColumn) }
+    var tab by rememberSaveable { mutableStateOf("Wynik") }
     var sourcePicker by remember { mutableStateOf(false) }
-    var revision by remember { mutableStateOf("") }
+    var revision by rememberSaveable { mutableStateOf("") }
     var askUndo by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
     val layout = FactoryLayout(title.trim(), chart, metric)

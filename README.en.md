@@ -6,7 +6,9 @@
 
 # Aurora Lokalna: Local AI Assistant for Android [PL/EN]
 
-**[Current APK: Aurora Lokalna 0.20.5 beta](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+**[Current APK: Aurora Lokalna 0.20.5-ram-recheck](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+
+**Latest update:** safer switching between local engines. Aurora waits briefly for Android to reclaim RAM when switching from Tensor TPU to GGUF. The memory threshold is unchanged. The signed APK passed 590 automated tests and two direct Bolt → Qwen GGUF checks on a Pixel 11. Other ARM64 phones can still use GGUF or compatible APIs.
 
 **From a chat request to a file you can open.** Aurora runs compatible AI models on your Android phone and gives them tools for documents, project files and multi-step tasks. Try a plain-language request instead of a slash command. Aurora can select available tools, show task progress and save an artifact you can inspect or export.
 

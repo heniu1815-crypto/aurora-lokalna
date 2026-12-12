@@ -12,11 +12,11 @@ internal sealed interface ChatIntent {
 internal object ChatIntentRouter {
     private val offers = Regex("""^(?:porownaj|zestaw)\s+(?:(?:mi|te|zalaczone|te trzy|te dwie|dwie|trzy)\s+)*ofert(?:y|e)(?:$|[ .!?])""")
     private val extract = Regex("""^(?:(?:odczytaj|wyciagnij|wydobadz|przepisz|rozpoznaj)\s+(?:(?:mi|caly|ten|tylko)\s+)*(?:tekst(?:\s+(?:z|ze)\s+(?:(?:tego|tej|zalaczonego|zalaczonej)\s+)?(?:skanu|zdjecia|pliku|dokumentu|zalacznika|pdf))?|zalacznik|skan)|zrob\s+ocr)[.!]?$""")
-    private val reply = Regex("""^(?:zapisz|eksportuj|wyeksportuj)(?:\s+mi)?\s+(?:(?:ta|te|ostatnia|swoja|twoja|powyzsza)\s+)?odpowiedz\s+(?:jako|do|w)\s+(?:pliku\s+|formacie\s+)?(pdf|word|docx|excel|xlsx|html|csv|txt|md|markdown)[.!]?$""")
-    private val plan = Regex("""^(?:tylko\s+)?(?:zaplanuj|rozplanuj)(?:\s+(?:mi|to))?(?:\s*[:–—-]\s*|\s+)(.+)$""", RegexOption.IGNORE_CASE)
-    private val task = Regex("""^(?:zaplanuj\s+i\s+wykonaj|wykonaj\s+zadanie)(?:\s*[:–—-]\s*|\s+)(.+)$""", RegexOption.IGNORE_CASE)
-    private val web = Regex("""^(?:wyszukaj|poszukaj|znajdz|sprawdz)\s+(?:mi\s+)?(?:w\s+internecie|w\s+sieci|online)(?:\s*[:–—-]\s*|\s+)(.+)$""")
-    private val noWeb = Regex("""\b(?:bez internetu|nie wyszukuj|nie szukaj|nie wchodz|bez sieci|nie uzywaj internetu)\b""")
+    private val reply = Regex("""^(?:prosze[, ]+)?(?:zapisz|eksportuj|wyeksportuj|pobierz)(?:\s+mi)?\s+(?:(?:ta|te|ostatnia|swoja|twoja|powyzsza)\s+)?(?:odpowiedz|wynik)\s+(?:jako|do|w)\s+(?:pliku\s+|formacie\s+)?(pdf|word|docx|excel|xlsx|html|csv|txt|md|markdown)[.!]?$""")
+    private val plan = Regex("""^(?:tylko\s+)?(?:zaplanuj|rozplanuj|rozpisz plan)(?:\s+(?:mi|to))?(?:\s*[:–—-]\s*|\s+)(.+)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val task = Regex("""^(?:zaplanuj\s+i\s+wykonaj|wykonaj\s+(?:to\s+)?zadanie)(?:\s*[:–—-]\s*|\s+)(.+)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val web = Regex("""^(?:prosz[eę][, ]+)?(?:wyszukaj|poszukaj|znajd[zź]|sprawd[zź])\s+(?:mi\s+)?(?:w\s+internecie|w\s+sieci|online)(?:\s*[:–—-]\s*|\s+)(.+)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val noWeb = Regex("""\b(?:bez internetu|nie wyszukuj|nie szukaj|nie wchodz|bez sieci|nie uzywaj internetu|nie korzystaj z (?:sieci|internetu)|wylacz internet|tylko offline)\b""")
     private val noRun = Regex("""\b(?:nie wykonuj|nie uruchamiaj|nie rob|bez wykonywania|tylko plan)\b""")
     private val negativeOffers = Regex("""\b(?:nie porownuj|nie generuj|nie rob|bez pdf)\b""")
     private val otherOutput = Regex("""\b(?:jako|do|w)\s+(?:formacie\s+)?(?:xlsx|excel|txt|docx|word|csv|html)\b""")
@@ -36,11 +36,9 @@ internal object ChatIntentRouter {
                 return ChatIntent.Plan(m.groupValues[1].trim(), true)
             }
             plan.matchEntire(value)?.let { m -> return ChatIntent.Plan(m.groupValues[1].trim(), false) }
-            val webPrefix = web.matchEntire(normalized)
-            if (webPrefix != null && !noWeb.containsMatchIn(normalized)) {
-                // Capture original Polish query, not the normalized match used for recognition.
-                val original = Regex("""(?iu)^(?:wyszukaj|poszukaj|znajdź|znajdz|sprawdź|sprawdz)\s+(?:mi\s+)?(?:w\s+internecie|w\s+sieci|online)(?:\s*[:–—-]\s*|\s+)(.+)$""").matchEntire(value)
-                if (original != null) return ChatIntent.WebDraft(original.groupValues[1].trim())
+            // Match on the original input to preserve Polish spelling and line breaks.
+            if (!noWeb.containsMatchIn(normalized)) web.matchEntire(value)?.let { original ->
+                return ChatIntent.WebDraft(original.groupValues[1].trim())
             }
         }
         // Existing colon syntax is handled by the legacy explicit command, not here.
