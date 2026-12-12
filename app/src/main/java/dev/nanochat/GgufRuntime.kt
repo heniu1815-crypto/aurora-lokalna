@@ -242,31 +242,34 @@ internal class GgufRuntime(context: Context) {
         // Only one set of mapped weights plus KV cache: unloading is not deletion. If the
         // candidate fails, acquire() can reopen the existing file using the unchanged index.
         closeLoaded()
+        checkLoadHeadroom(weights.length())
         val handle = LocalGgufNative.openWithOptions(weights.absolutePath, config.contextTokens,
             config.threads, config.prefillThreads, config.persistent)
         check(handle != 0L) { "Nie można otworzyć modelu GGUF do próby." }
         try {
             currentCoroutineContext().ensureActive()
-            val result = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
-                coroutineScope {
-                    val worker = async(Dispatchers.IO) {
-                        currentCoroutineContext().ensureActive()
-                        LocalGgufNative.generate(handle, arrayOf("user"), arrayOf("Reply only with the word OK."),
-                            16, 0f, 1, 42) {}
-                    }
-                    try { worker.await() }
-                    catch (e: CancellationException) {
-                        withContext(NonCancellable + Dispatchers.IO) {
-                            while (!worker.isCompleted) {
-                                LocalGgufNative.cancel(handle)
-                                withTimeoutOrNull(40) { worker.join() }
-                            }
+            for (probe in ModelProbeContract.cases) {
+                val result = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                    coroutineScope {
+                        val worker = async(Dispatchers.IO) {
+                            currentCoroutineContext().ensureActive()
+                            LocalGgufNative.generate(handle, arrayOf("user"), arrayOf(probe.prompt),
+                                16, 0f, 1, 42) {}
                         }
-                        throw e
+                        try { worker.await() }
+                        catch (e: CancellationException) {
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                while (!worker.isCompleted) {
+                                    LocalGgufNative.cancel(handle)
+                                    withTimeoutOrNull(40) { worker.join() }
+                                }
+                            }
+                            throw e
+                        }
                     }
-                }
-            } ?: error("Model GGUF nie odpowiedział na czas.")
-            check(result.isNotBlank()) { "Model GGUF zwrócił pustą odpowiedź próbną." }
+                } ?: error("Model GGUF nie odpowiedział na czas.")
+                check(ModelProbeContract.accepts(result, probe)) { "Model GGUF działa, ale nie odpowiedział poprawnie w próbie zgodności." }
+            }
         } finally {
             LocalGgufNative.close(handle)
         }
@@ -338,64 +341,92 @@ internal class GgufRuntime(context: Context) {
             else arrayOf("system", "user") to arrayOf(system, enhanced)
         }
 
-        override suspend fun limit(): Int = lock.withLock {
-            withContext(Dispatchers.IO) { LocalGgufNative.limit(acquire(snapshot, config)) }
+        override suspend fun limit(): Int {
+            checkNoDrainingReply()
+            return lock.withLock {
+                withContext(Dispatchers.IO) { LocalGgufNative.limit(acquire(snapshot, config)) }
+            }
         }
 
-        override suspend fun count(system: String, text: String): Int = lock.withLock {
-            withContext(Dispatchers.IO) {
-                val (roles, contents) = messages(system, text)
-                LocalGgufNative.count(acquire(snapshot, config), roles, contents)
+        override suspend fun count(system: String, text: String): Int {
+            checkNoDrainingReply()
+            return lock.withLock {
+                withContext(Dispatchers.IO) {
+                    val (roles, contents) = messages(system, text)
+                    LocalGgufNative.count(acquire(snapshot, config), roles, contents)
+                }
             }
         }
 
         override suspend fun reply(
             system: String, text: String, maxOutput: Int, onChunk: (String) -> Unit,
-        ): String = lock.withLock {
-            coroutineScope {
-                val handle = withContext(Dispatchers.IO) { acquire(snapshot, config) }
-                val (roles, contents) = messages(system, text)
-                // Consumers update the conversation on their caller dispatcher; the native callback
-                // runs on IO and never mutates UI state. Conflation bounds queued long snapshots.
-                val chunks = Channel<String>(Channel.CONFLATED)
-                val started = SystemClock.elapsedRealtime()
-                val firstToken = AtomicLong(-1)
-                val consumer = launch(start = CoroutineStart.UNDISPATCHED) {
-                    for (piece in chunks) onChunk(piece)
-                }
-                val worker = async(Dispatchers.IO) {
-                    currentCoroutineContext().ensureActive()
-                    LocalGgufNative.generate(
-                        handle, roles, contents, maxOutput.coerceIn(1, 2048),
-                        config.temperature, config.topK, -1,
-                    ) {
-                        if (it.isNotEmpty()) firstToken.compareAndSet(-1, SystemClock.elapsedRealtime() - started)
-                        chunks.trySend(it)
+        ): String = coroutineScope {
+            checkNoDrainingReply()
+            val abort = GgufReplyAbort()
+            val (roles, contents) = messages(system, text)
+            val chunks = Channel<String>(Channel.CONFLATED)
+            val started = SystemClock.elapsedRealtime()
+            val firstToken = AtomicLong(-1)
+            val consumer = launch(start = CoroutineStart.UNDISPATCHED) {
+                for (piece in chunks) onChunk(piece)
+            }
+            // Own the lock AND native handle in the worker, not in the cancelling caller.
+            // A stuck JNI call must never be freed underneath its executing thread.
+            val worker = disposalScope.async {
+                lock.withLock {
+                    if (abort.stopRequested) throw CancellationException("GGUF cancelled before load")
+                    val handle = acquire(snapshot, config)
+                    if (!abort.bind(handle)) throw CancellationException("GGUF cancelled before decode")
+                    try {
+                        val result = LocalGgufNative.generate(
+                            handle, roles, contents, maxOutput.coerceIn(1, 2048),
+                            config.temperature, config.topK, -1,
+                        ) {
+                            if (!abort.stopRequested) {
+                                if (it.isNotEmpty()) firstToken.compareAndSet(-1, SystemClock.elapsedRealtime() - started)
+                                chunks.trySend(it)
+                            }
+                        }
+                        val phases = GgufPhaseStats.fromNative(LocalGgufNative.stats(handle))
+                        result to phases
+                    } finally {
+                        abort.unbind()
                     }
                 }
-                try {
-                    val result = worker.await()
-                    chunks.close()
-                    consumer.join()
-                    val phases = withContext(Dispatchers.IO) { GgufPhaseStats.fromNative(LocalGgufNative.stats(handle)) }
-                    metrics(GgufTurnMetrics(firstToken.get().takeIf { it >= 0 }, SystemClock.elapsedRealtime() - started, phases))
-                    result
-                } catch (e: CancellationException) {
-                    // Send repeatedly until the native call leaves, covering cancellation between
-                    // dispatching the worker and native generation resetting its abort flag.
-                    withContext(NonCancellable + Dispatchers.IO) {
+            }
+            try {
+                val (result, phases) = worker.await()
+                chunks.close()
+                consumer.join()
+                metrics(GgufTurnMetrics(firstToken.get().takeIf { it >= 0 }, SystemClock.elapsedRealtime() - started, phases))
+                result
+            } catch (e: CancellationException) {
+                abort.requestStop()
+                if (!worker.isCompleted) {
+                    drainingReplies.incrementAndGet()
+                    worker.invokeOnCompletion { drainingReplies.decrementAndGet() }
+                    disposalScope.launch {
+                        // Repeat in case generation cleared the JNI abort flag just after dispatch.
+                        var attempts = 0
                         while (!worker.isCompleted) {
-                            LocalGgufNative.cancel(handle)
-                            withTimeoutOrNull(40) { worker.join() }
+                            abort.signal(LocalGgufNative::cancel)
+                            kotlinx.coroutines.delay(if (++attempts < 20) 40L else 250L)
                         }
                     }
-                    throw e
-                } finally {
-                    chunks.close()
                 }
+                throw e
+            } finally {
+                chunks.close()
             }
         }
     }
+
+    private fun checkNoDrainingReply() {
+        check(!isReplyDraining) {
+            "Silnik GGUF kończy anulowaną operację. Poczekaj lub otwórz Aurorę ponownie."
+        }
+    }
+
 
     private fun acquire(snapshot: GgufModelSnapshot, config: GgufInferenceConfig): Long {
         check(available) { "Silnik GGUF jest niedostępny." }
@@ -409,6 +440,7 @@ internal class GgufRuntime(context: Context) {
         check(file.isFile && file.length() == snapshot.sizeBytes) {
             "Brakuje poprawnego pliku GGUF. Zaimportuj go ponownie."
         }
+        checkLoadHeadroom(snapshot.sizeBytes)
         val handle = if (config.experimentalKernels) {
             check(experimentalAvailable) { "Eksperymentalne jądra CPU nie są dostępne." }
             LocalGgufNative.openWithKernelOptions(file.absolutePath, config.contextTokens, config.threads,
@@ -420,10 +452,19 @@ internal class GgufRuntime(context: Context) {
         return handle
     }
 
+    private fun checkLoadHeadroom(modelBytes: Long) {
+        val manager = checkNotNull(app.getSystemService(android.app.ActivityManager::class.java))
+        val memory = android.app.ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        check(EngineHandoff.memoryAllowsLoad(memory.availMem, memory.threshold, memory.lowMemory, modelBytes)) {
+            "Za mało dostępnej pamięci na ten plik GGUF. Wybierz mniejszy model."
+        }
+    }
+
     private fun closeLoaded() {
         val old = loaded ?: return
-        loaded = null
         LocalGgufNative.close(old.handle)
+        loaded = null
     }
 
     private fun modelFile(version: String): File {
@@ -470,6 +511,8 @@ internal class GgufRuntime(context: Context) {
 
     internal companion object {
         const val MAX_MODEL_BYTES = 6L * 1024 * 1024 * 1024
+        private val drainingReplies = java.util.concurrent.atomic.AtomicInteger()
+        val isReplyDraining: Boolean get() = drainingReplies.get() > 0
         private val disposalScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private const val PROBE_TIMEOUT_MS = 60_000L
         private const val SPACE_RESERVE = 256L * 1024 * 1024

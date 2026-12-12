@@ -16,7 +16,7 @@ android {
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 45
-        versionName = "0.20.5"
+        versionName = "0.20.5-ram-recheck"
         // The release targets Pixel / Android ARM64. Do not pack three unused OCR runtimes.
         ndk { abiFilters.add("arm64-v8a") }
 

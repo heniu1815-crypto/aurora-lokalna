@@ -33,6 +33,16 @@ class ChatIntentAndQualityTest {
         assertNull(ChatIntentRouter.resolve("Sprawdź w internecie ceny, ale nie wyszukuj nazwiska"))
     }
 
+    @Test fun acceptsConversationalAndMultilineRequestsWithoutWeakeningOfflineGate() {
+        assertEquals(ChatIntent.ExportReply(ExportFormat.PDF), ChatIntentRouter.resolve("Proszę, zapisz wynik jako PDF"))
+        assertEquals(ChatIntent.Plan("porównanie\nbez internetu", false),
+            ChatIntentRouter.resolve("Rozpisz plan: porównanie\nbez internetu"))
+        assertEquals(ChatIntent.WebDraft("żółte światło w Łodzi"),
+            ChatIntentRouter.resolve("Proszę, sprawdź w sieci: żółte światło w Łodzi"))
+        assertNull(ChatIntentRouter.resolve("Sprawdź w sieci: ceny\nAle nie korzystaj z internetu."))
+        assertNull(ChatIntentRouter.resolve("Sprawdź w sieci: ceny, tylko offline"))
+    }
+
     @Test fun correctsRejectedDraftOnce() = runBlocking {
         var calls = 0
         val valid = "Nazwa;Kwota\nKurier;200"

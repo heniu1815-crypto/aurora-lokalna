@@ -1015,17 +1015,104 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
             notice = "Wybierz plik TPU w Ustawieniach i poczekaj na wynik testu."
             return
         }
-        prepareJob?.cancel()
-        if (engine == LocalTextEngine.TENSOR_TPU) {
-            tpuActivationWasInterrupted = false
-            tpuActivationBeforeRetry = true
-        }
+        val previous = engineState.activeEngine
+        val inFlightPrepare = prepareJob
         lastPerformance = null
-        engineState = engineState.copy(activeEngine = engine, status = null)
-        prefs.edit().putString("textEngine", engine.name).apply()
-        if (engine != LocalTextEngine.GGUF) viewModelScope.launch { runCatching { gguf.unload() } }
-        if (engine != LocalTextEngine.TENSOR_TPU) viewModelScope.launch { runCatching { tpu.unload() } }
-        prepare()
+        state = ModelState.Checking
+        busy = true
+        prepareJob = viewModelScope.launch {
+            try {
+                EngineHandoff.run(
+                    release = {
+                        kotlinx.coroutines.withTimeout(25_000) {
+                            inFlightPrepare?.cancel()
+                            inFlightPrepare?.join()
+                            // Quiesce even stale runtime instances left by tests or earlier imports.
+                            gguf.unload()
+                            tpu.unload()
+                            releaseTextEngine(LocalTextEngine.AICORE)
+                        }
+                    },
+                    activate = {
+                        if (engine == LocalTextEngine.TENSOR_TPU) {
+                            tpuActivationWasInterrupted = false
+                            tpuActivationBeforeRetry = true
+                        }
+                        activateForSwitch(engine,
+                            waitForTpuMemory = previous == LocalTextEngine.TENSOR_TPU && engine == LocalTextEngine.GGUF)
+                    },
+                    commit = {
+                        prefs.edit().putString("textEngine", engine.name).apply()
+                        engineState = engineState.copy(activeEngine = engine, status = null)
+                    },
+                    discardCandidate = {
+                        kotlinx.coroutines.withTimeout(25_000) { releaseTextEngine(engine) }
+                    },
+                    restore = { activateForSwitch(previous) },
+                )
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                state = ModelState.Failed("Przełączenie przerwane. Zamknij i otwórz Aurorę przed kolejną próbą.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val reason = e.message?.take(160) ?: "Silnik nie odpowiedział."
+                if (state == ModelState.Ready && e.suppressed.isEmpty()) {
+                    notice = "Nie zmieniono silnika. $reason"
+                } else {
+                    state = ModelState.Failed("Nie zmieniono silnika. $reason")
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private suspend fun releaseTextEngine(engine: LocalTextEngine) {
+        when (engine) {
+            LocalTextEngine.GGUF -> gguf.unload()
+            LocalTextEngine.TENSOR_TPU -> tpu.unload()
+            LocalTextEngine.AICORE -> {
+                val oldClients = clients.values.toList()
+                clients.clear()
+                oldClients.forEach { it.close() }
+            }
+        }
+    }
+
+    private fun hasEngineHeadroom(modelBytes: Long = 0): Boolean {
+        check(!GgufRuntime.isReplyDraining) { "Silnik GGUF kończy anulowaną operację. Poczekaj przed wczytaniem modelu." }
+        val manager = getApplication<Application>().getSystemService(android.app.ActivityManager::class.java)
+            ?: error("Nie można sprawdzić dostępnej pamięci.")
+        val memory = android.app.ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        return EngineHandoff.memoryAllowsLoad(memory.availMem, memory.threshold, memory.lowMemory, modelBytes)
+    }
+
+    private fun checkEngineHeadroom() {
+        check(hasEngineHeadroom()) { "Za mało dostępnej pamięci do bezpiecznego przełączenia silnika." }
+    }
+
+    private suspend fun activateForSwitch(engine: LocalTextEngine, waitForTpuMemory: Boolean = false) {
+        try {
+            kotlinx.coroutines.withTimeout(40_000) {
+                if (waitForTpuMemory) {
+                    // Android may return usable RAM gradually even after the Tensor handle closes.
+                    // GgufRuntime still rechecks the full reserve immediately before opening the file.
+                    val bytes = checkNotNull(ggufSnapshot) { "Brakuje wybranego pliku GGUF." }.sizeBytes
+                    check(EngineHandoff.awaitRecoveredMemory(canLoad = { hasEngineHeadroom(bytes) })) {
+                        "Po zwolnieniu TPU nadal brakuje pamięci na GGUF. Przełącz najpierw na Gemini Nano albo wybierz mniejszy model."
+                    }
+                } else if (engine != LocalTextEngine.AICORE) checkEngineHeadroom()
+                prepareTextEngine(engine, validateGguf = true)
+                check(state == ModelState.Ready) {
+                    (state as? ModelState.Failed)?.reason ?: "Silnik jest niedostępny."
+                }
+            }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            // A candidate timeout is a failure, not cancellation of the parent transaction.
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            error("Silnik nie uruchomił się na czas.")
+        }
     }
 
     override fun saveGgufConfig(contextTokens: Int, threads: Int) {
@@ -1115,7 +1202,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
                 progress.collect { p -> if (p != null) tpuSettings = tpuSettings.copy(copied = p.copiedBytes,total = p.totalBytes) }
             }
             try {
-                gguf.unload()
+                kotlinx.coroutines.withTimeout(25_000) {
+                    prepareJob?.cancel()
+                    prepareJob?.join()
+                    gguf.unload()
+                    if (engineState.activeEngine == LocalTextEngine.AICORE) releaseTextEngine(LocalTextEngine.AICORE)
+                }
+                checkEngineHeadroom()
                 tpuSnapshot = tpu.importModel(uri, onProbe = { probing.value = true }) { progress.value = it }
                 val next = if (engineState.activeEngine == LocalTextEngine.TENSOR_TPU) "Model jest wybrany."
                     else "Naciśnij „Użyj modelu TPU”, aby z nim rozmawiać."
@@ -1132,7 +1225,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
                 tpuSettings = tpuSettings.copy(working = false, importing = false, probing = false, name = tpuSnapshot?.displayName,
                     bytes = tpuSnapshot?.sizeBytes, custom = tpuSnapshot?.custom == true)
                 busy = false
-                if (engineState.activeEngine == LocalTextEngine.TENSOR_TPU) prepare()
+                prepare()
             }
         }
     }
@@ -1169,7 +1262,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
                 }
             }
             try {
-                if (engineState.activeEngine == LocalTextEngine.TENSOR_TPU) tpu.unload()
+                kotlinx.coroutines.withTimeout(25_000) {
+                    prepareJob?.cancel()
+                    prepareJob?.join()
+                    if (engineState.activeEngine != LocalTextEngine.GGUF) releaseTextEngine(engineState.activeEngine)
+                }
+                checkEngineHeadroom()
                 ggufSnapshot = gguf.importModel(uri, probeConfig = GgufInferenceConfig(
                     contextTokens = engineState.contextTokens, threads = engineState.threads,
                     prefillThreads = engineState.prefillThreads, experimentalKernels = false
@@ -1186,7 +1284,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
                 engineState = engineState.copy(importing = false, modelName = ggufSnapshot?.displayName,
                     modelBytes = ggufSnapshot?.sizeBytes)
                 busy = false
-                if (engineState.activeEngine != LocalTextEngine.AICORE) prepare()
+                prepare()
             }
         }
     }
@@ -1278,23 +1376,37 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
 
     override fun prepare() {
         if (busy) return
-        prepareJob?.cancel()
-        if (engineState.activeEngine == LocalTextEngine.TENSOR_TPU) {
-            thinkingAvailable = false
-            val selected = tpuSnapshot
-            modelName = selected?.displayName
-            featureStatus = "Google Tensor · TPU"
-            if (!tpu.available || selected == null) {
-                state = ModelState.Failed("Brak zgodnego pakietu Tensor G6 albo środowiska TPU.")
-                return
-            }
-            if (tpuActivationWasInterrupted && !tpuActivationBeforeRetry) {
-                state = ModelState.Failed("Poprzednie uruchamianie TPU przerwano. Przełącz silnik w Ustawieniach. Wybierz TPU ponownie tylko jeśli chcesz powtórzyć próbę.")
-                return
-            }
-            tpuActivationBeforeRetry = false
-            state = ModelState.Checking
-            prepareJob = viewModelScope.launch {
+        if (GgufRuntime.isReplyDraining) {
+            state = ModelState.Failed("Silnik GGUF kończy anulowanie. Poczekaj i wybierz Ponów.")
+            return
+        }
+        val previous = prepareJob
+        val engine = engineState.activeEngine
+        state = ModelState.Checking
+        prepareJob = viewModelScope.launch {
+            previous?.cancel()
+            previous?.join()
+            prepareTextEngine(engine)
+        }
+    }
+
+    private suspend fun prepareTextEngine(engine: LocalTextEngine, validateGguf: Boolean = false) {
+        state = ModelState.Checking
+        when (engine) {
+            LocalTextEngine.TENSOR_TPU -> {
+                thinkingAvailable = false
+                val selected = tpuSnapshot
+                modelName = selected?.displayName
+                featureStatus = "Google Tensor · TPU"
+                if (!tpu.available || selected == null) {
+                    state = ModelState.Failed("Brak zgodnego pakietu Tensor G6 albo środowiska TPU.")
+                    return
+                }
+                if (tpuActivationWasInterrupted && !tpuActivationBeforeRetry) {
+                    state = ModelState.Failed("Poprzednie uruchamianie TPU przerwano. Przełącz silnik w Ustawieniach. Wybierz TPU ponownie tylko jeśli chcesz powtórzyć próbę.")
+                    return
+                }
+                tpuActivationBeforeRetry = false
                 var guarded = false
                 try {
                     guarded = withContext(NonCancellable + Dispatchers.IO) {
@@ -1311,38 +1423,45 @@ class ChatViewModel(app: Application) : AndroidViewModel(app), ChatUi {
                     }
                 }
             }
-            return
-        }
-        if (engineState.activeEngine == LocalTextEngine.GGUF) {
-            thinkingAvailable = false
-            modelName = ggufSnapshot?.displayName
-            featureStatus = "lokalny GGUF · CPU"
-            state = if (engineState.available && ggufSnapshot != null) ModelState.Ready
-                else ModelState.Failed("Brak działającego silnika lub pliku GGUF. Sprawdź Ustawienia.")
-            return
-        }
-        prepareJob = viewModelScope.launch {
-            state = ModelState.Checking
-            modelName = null
-            thinkingAvailable = null
-            lastPerformance = null
-            Variant.entries.filter { it != variant }.forEach { v ->
-                launch { runCatching { variantStatus[v] = client(v).checkStatus() } }
-            }
-            try {
-                val status = poll()
-                if (status == FeatureStatus.UNAVAILABLE) { state = ModelState.Unsupported; return@launch }
-                if (status != FeatureStatus.AVAILABLE && kotlinx.coroutines.withTimeoutOrNull(25 * 60_000L) { awaitDownload(); true } != true)
-                    error("Pobieranie AICore nie zakończyło się. Sprawdź połączenie lub wybierz GGUF.")
-                model.warmup()
-                modelName = model.getBaseModelName()
-                thinkingAvailable = try { model.isThinkingModeAvailable() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            LocalTextEngine.GGUF -> {
+                thinkingAvailable = false
+                val selected = ggufSnapshot
+                modelName = selected?.displayName
+                featureStatus = "lokalny GGUF · CPU"
+                if (!engineState.available || selected == null) {
+                    state = ModelState.Failed("Brak działającego silnika lub pliku GGUF. Sprawdź Ustawienia.")
+                    return
+                }
+                if (validateGguf) {
+                    check(gguf.agentModel(selected, GgufInferenceConfig(
+                        contextTokens = engineState.contextTokens, threads = engineState.threads,
+                        prefillThreads = engineState.prefillThreads, experimentalKernels = engineState.experimentalActive,
+                    )).limit() > 0) { "Silnik GGUF nie udostępnił kontekstu." }
+                }
                 state = ModelState.Ready
-            } catch (e: GenAiException) {
-                state = ModelState.Failed(describe(e))
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                state = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+            LocalTextEngine.AICORE -> kotlinx.coroutines.coroutineScope {
+                modelName = null
+                thinkingAvailable = null
+                lastPerformance = null
+                if (!validateGguf) Variant.entries.filter { it != variant }.forEach { v ->
+                    launch { runCatching { variantStatus[v] = client(v).checkStatus() } }
+                }
+                try {
+                    val status = poll()
+                    if (status == FeatureStatus.UNAVAILABLE) { state = ModelState.Unsupported; return@coroutineScope }
+                    if (status != FeatureStatus.AVAILABLE && kotlinx.coroutines.withTimeoutOrNull(25 * 60_000L) { awaitDownload(); true } != true)
+                        error("Pobieranie AICore nie zakończyło się. Sprawdź połączenie lub wybierz GGUF.")
+                    model.warmup()
+                    modelName = model.getBaseModelName()
+                    thinkingAvailable = try { model.isThinkingModeAvailable() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                    state = ModelState.Ready
+                } catch (e: GenAiException) {
+                    state = ModelState.Failed(describe(e))
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    state = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+                }
             }
         }
     }

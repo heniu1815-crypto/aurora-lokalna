@@ -8,7 +8,9 @@
 
 ## English
 
-**[Current APK: Aurora Lokalna 0.20.5 beta](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+**[Current APK: Aurora Lokalna 0.20.5-ram-recheck](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+
+**Latest update:** safer switching between local engines. Aurora waits briefly for Android to reclaim RAM when switching from Tensor TPU to GGUF. The memory threshold is unchanged. The signed APK passed 590 automated tests and two direct Bolt → Qwen GGUF checks on a Pixel 11. Other ARM64 phones can still use GGUF or compatible APIs.
 
 **From a chat request to a file you can open.** Aurora runs compatible AI models on your Android phone and gives them tools for documents, project files and multi-step tasks. Try a plain-language request instead of a slash command. Aurora can select available tools, show task progress and save an artifact you can inspect or export.
 
@@ -69,7 +71,9 @@ Include the Aurora version, phone, active backend, steps and expected result in 
 
 ## Polski
 
-**[Aktualny APK: Aurora Lokalna 0.20.5 beta](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+**[Aktualny APK: Aurora Lokalna 0.20.5-ram-recheck](downloads/Aurora-Lokalna.apk)** · [SHA-256](downloads/Aurora-Lokalna.apk.sha256)
+
+**Ostatnia aktualizacja:** bezpieczniejsze przełączanie lokalnych silników. Przy zmianie z Tensor TPU na GGUF Aurora daje Androidowi chwilę na odzyskanie RAM-u, bez obniżania progu bezpieczeństwa. Podpisane APK przeszło 590 testów automatycznych i dwie bezpośrednie próby Bolt → Qwen GGUF na Pixelu 11. Inne telefony ARM64 nadal mogą korzystać z GGUF lub zgodnych API.
 
 **Od polecenia po polsku do gotowego pliku.** Aurora to asystent AI na Androida z lokalnymi modelami GGUF, pamięcią projektów oraz narzędziami do pracy z plikami. Pisz naturalnie: „Porównaj te oferty i zapisz wynik w PDF” zamiast uczyć się komend. Asystent dobiera dostępne narzędzia do zadania, a wynik możesz otworzyć albo wyeksportować z aplikacji.
 

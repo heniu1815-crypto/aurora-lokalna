@@ -208,8 +208,14 @@ internal class TensorTpuRuntime(context: Context, probeOnly: Boolean = false) {
                 candidateEngine = openEngine(weights, metadata, trialCache)
             }
             val snapshot = TensorTpuModelSnapshot("", weights.length(), "", metadata.effectiveTokens)
-            turnLocked(snapshot, "", "Reply only with the word OK.", 96, {}, {},
-                candidate = checkNotNull(candidateEngine))
+            for (probe in ModelProbeContract.cases) {
+                val result = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                    turnLocked(snapshot, "", probe.prompt, 16, {}, {}, candidate = checkNotNull(candidateEngine))
+                } ?: error("Model TPU nie odpowiedział na czas.")
+                check(ModelProbeContract.accepts(result, probe)) {
+                    "Pakiet TPU działa, ale nie odpowiedział poprawnie w próbie zgodności."
+                }
+            }
             return metadata.effectiveTokens
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -246,7 +252,11 @@ internal class TensorTpuRuntime(context: Context, probeOnly: Boolean = false) {
 
     fun dispose() {
         closed = true
-        disposalScope.launch { lock.withLock { closeLoaded() } }
+        disposalScope.launch {
+            try { lock.withLock { closeLoaded() } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { android.util.Log.w("AuroraTpu", "TPU cleanup failed during disposal") }
+        }
     }
 
     fun agentModel(
@@ -397,10 +407,15 @@ internal class TensorTpuRuntime(context: Context, probeOnly: Boolean = false) {
 
     private fun closeLoaded() {
         val old = engine
-        engine = null
         loadedVersion = null
         verifiedVersion = null
-        if (old != null) runCatching { old.close() }
+        try {
+            old?.close()
+        } catch (e: LinkageError) {
+            throw IllegalStateException("Nie udało się bezpiecznie zwolnić silnika TPU.", e)
+        }
+        // Keep ownership on failure; a failed close cannot permit the next model to start.
+        engine = null
     }
 
     private fun file(hash: String): File {
